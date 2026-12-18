@@ -6,6 +6,7 @@ HTML/CSS/JS (`public/`). İki çalışma modu var:
 | Mod | Depo | Ne zaman |
 |---|---|---|
 | **Laptop + Cloudflare Quick Tunnel** (`scripts/event.sh`) | `STORE=memory` + `data/journal.jsonl` | Etkinlik sabahı (GCP faturalandırması açılamadığı için ana plan) |
+| **Başka sunucu** (Linux VM ya da Docker) | `STORE=memory` + journal | Laptop'a bağımlı kalmak istemezsen; "Başka bir sunucuya deploy" bölümü |
 | **Cloud Run + Firestore** | `STORE=firestore` (varsayılan) | Faturalandırma açılınca; adımlar aşağıda |
 
 > **UYARI — memory modunda yalnız TEK process.** Tüm durum tek sürecin belleğinde ve tek journal
@@ -106,7 +107,78 @@ Aksilikler:
 - **Laptop/hotspot interneti giderse** sunucu saati işlemeye devam eder; bağlantı gelince herkes o anki soruya döner.
 - Tünelsiz LAN denemesi: `NO_TUNNEL=1 scripts/event.sh` (yalnız aynı ağdaki cihazlar; operatör `http://localhost:8080/host`).
 
-## Kurulum ve deploy
+## Başka bir sunucuya deploy (laptop yerine)
+
+Hangi yolu seçersen seç kural aynı: **tek süreç, tek kopya** (`STORE=memory`). Aşağıdaki iki yol da
+laptop modundaki sunucunun aynısını çalıştırır; yalnız makine değişir. Etkinlikten önce o makinede
+bir prova odasıyla tam oyun oynamadan kullanma.
+
+### Yol A — Linux sunucu + `scripts/event.sh` (en az sürpriz)
+
+Her zaman açık bir Ubuntu/Debian VM yeter (1 vCPU, 1 GB RAM). Alan adı ve açık port gerekmez; tünel dışarı doğru açılır.
+
+```sh
+# 1) Node 22, git, cloudflared
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs git tmux
+curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+sudo dpkg -i /tmp/cloudflared.deb
+
+# 2) Kod ve testler
+git clone https://github.com/celalgokce/<REPO>.git yayini-durdur && cd yayini-durdur
+npm ci && npm test
+
+# 3) Çalıştır (SSH kopsa da yaşasın diye tmux içinde)
+tmux new -s yarisma
+scripts/event.sh
+# Ayrılmak: Ctrl+B sonra D   ·   Geri dönmek: tmux attach -t yarisma
+```
+
+`event.sh` tünel adresini ekrana yazar. Operatör anahtarı sunucuda `.env.event` içindedir (Linux'ta pano yok):
+
+```sh
+grep '^HOST_KEY=' .env.event | cut -d= -f2-
+```
+
+Sunucu çökerse betik yeniden başlatır ve `data/journal.jsonl` dosyasından döner. Tünel koparsa adres değişir
+("Etkinlik sabahı → Aksilikler" bölümü burada da geçerli).
+
+### Yol B — Docker (kendi alan adın varsa)
+
+Sabit adres istiyorsan: Docker olan bir sunucu + sunucuya yönlenmiş bir alan adı. TLS'i Caddy otomatik alır.
+
+```sh
+# 1) Anahtarlar (bir kez; ekrana yazdırılmaz)
+( umask 077; { printf 'HOST_KEY=%s\n' "$(openssl rand -hex 24)"; printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 48)"; } > .env.event )
+
+# 2) İmaj ve konteyner — journal kalıcı volume'da, çökerse Docker yeniden başlatır
+docker build -t yayini-durdur .
+docker run -d --name yayini-durdur --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 -v yd-data:/app/data \
+  --env-file .env.event -e STORE=memory -e PUBLIC_BASE_URL=https://<ALAN_ADI> \
+  yayini-durdur
+
+# 3) HTTPS (80 ve 443 açık olmalı)
+sudo apt-get install -y caddy
+sudo caddy reverse-proxy --from <ALAN_ADI> --to localhost:8080
+
+# Kontrol / log / durdurma
+curl -fsS https://<ALAN_ADI>/healthz
+docker logs -f yayini-durdur
+docker stop yayini-durdur        # durum yd-data volume'unda kalır
+```
+
+Alan adın yoksa 3. adım yerine tünel: `cloudflared tunnel --url http://localhost:8080` ve konteyneri
+`PUBLIC_BASE_URL` olmadan başlat (adres istekten türetilir).
+
+Dikkat:
+
+- Aynı imajdan **ikinci konteyner başlatma**, replika/otomatik ölçekleme açma. Çok kopya gerekiyorsa tek doğru yol
+  aşağıdaki Cloud Run + Firestore kurulumudur.
+- Bu Docker imajı geliştirme makinesinde derlenip çalıştırılmadı (Docker kapalıydı); ilk kullanımda prova şart.
+- Temiz başlangıç: `docker volume rm yd-data` (konteyner durmuşken). Yol A'da: `rm data/journal.jsonl`.
+
+## Cloud Run + Firestore kurulumu ve deploy
 
 Cloud Run yolu (faturalandırma açılınca). Aşağıdaki komutlar proje seçiliyken (`gcloud config set project <PROJE>`) çalıştırılır.
 
