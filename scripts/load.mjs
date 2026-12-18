@@ -115,6 +115,8 @@ async function playerLoop(p) {
       if (s.phase === "finished") break;
       if (s.phase === "question" && p.answered !== s.questionIndex) {
         p.answered = s.questionIndex;
+        // Gerçek istemci gibi: soru değişince kapanan sorunun kişisel sonucu için /me.
+        call("me", "GET", `/api/rooms/${code}/me`, { headers: { "X-Player-Token": p.token } });
         const left = s.closesAt - now;
         // Cevap piki: oyuncuların çoğu ilk saniyelerde, kalanı süreye yayılarak yanıtlar.
         const think = Math.random() < 0.6 ? rand(300, 2500) : rand(2500, Math.max(2600, left - 1500));

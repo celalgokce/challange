@@ -231,6 +231,10 @@ yoklamada kaldıkları yerden devam eder.
   yanıtların yazımı bitsin diye.
 - **Eksik/fazla seçim** kaydedilir ve 0 puandır; **tekrar eden ya da tanımsız şık** `400` ile reddedilir.
 - **Süre dışı yanıt** `409`; o soru için daha önce kayıt varsa (kopan bağlantının tekrarı) ilk makbuz döner.
-- **`/me`** yalnız takma adı ve açık sorudaki kayıtlı seçimi döner; yayından sonra da doğruluk/puan içermez.
+- **Kişisel geri bildirim (brifin "yayın öncesi doğruluk yok" kuralından bilinçli sapma):** `/me`, yalnız
+  **kapanmış** sorular için `feedback: {lastIndex, last: correct|wrong|none, correctCount, closedCount}` döner.
+  Telefonda bir sonraki sorunun üstünde "Soru 7: Doğru ✓ · Şu ana kadar 5 / 7 doğru" şeridi olarak görünür.
+  Açık sorunun doğruluğu, doğru şık, puan, süre ve sıra hiçbir zaman dönmez; sahne ekranı ve public state değişmedi.
+  Soru kapanmadan gösterilmediği için salonda cevap yayılamaz; süre akışı (20 × 120 sn) aynıdır.
 - **Eşitlikte derece** 1, 1, 3 biçimindedir; İlk 10, teknik sıradaki ilk 10 satırdır.
 - **Prova bitirme** (`end-rehearsal`) odayı sonuç üretmeden kapatır; o oda yayınlanamaz.

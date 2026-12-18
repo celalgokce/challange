@@ -463,13 +463,59 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const auth = await authPlayer(req, code);
     if (!auth) throw new HttpError(401, "no_session");
     const room = await requireRoom(code);
-    const p = phaseAt(room, clock.now());
+    const now = clock.now();
+    const p = phaseAt(room, now);
     let choices: string[] | null = null;
     if (p.questionIndex !== null) {
       choices = (await store.getAnswer(code, auth.player.playerId, p.questionIndex))?.choices ?? null;
     }
-    return reply.send({ nickname: auth.player.nickname, questionIndex: p.questionIndex, choices });
+    return reply.send({
+      nickname: auth.player.nickname,
+      questionIndex: p.questionIndex,
+      choices,
+      feedback: await closedFeedback(room, auth.player.playerId, now),
+    });
   });
+
+  // Kişisel geri bildirim: YALNIZ kapanmış sorular için doğru/yanlış/yanıt yok ve doğru sayısı.
+  // Açık sorunun doğruluğu, puan, süre ve sıra asla dönmez (yayılacak cevap kalmadığında gösterilir).
+  type Verdict = "correct" | "wrong" | "none";
+  const verdictCache = new Map<string, Verdict[]>();
+
+  async function closedFeedback(room: RoomDoc, playerId: string, now: number) {
+    if (room.startAt === null) return null;
+    const p = phaseAt(room, now);
+    let closed = 0;
+    if (p.phase === "question") closed = p.questionIndex!;
+    else if (p.phase === "finished") {
+      // Erken bitirilen provada yalnız gerçekten kapanmış sorular sayılır.
+      closed = Math.max(0, Math.min(TOTAL_QUESTIONS, Math.floor((now - room.startAt) / room.questionMs)));
+    }
+    if (closed === 0) return null;
+    const key = `${room.code}/${playerId}`;
+    const known = verdictCache.get(key) ?? [];
+    const verdicts = known.slice(0, closed);
+    if (verdicts.length < closed) {
+      const missing = Array.from({ length: closed - verdicts.length }, (_, k) => verdicts.length + k);
+      const found = await Promise.all(missing.map((i) => store.getAnswer(room.code, playerId, i)));
+      let cacheable = verdicts.length;
+      found.forEach((a, k) => {
+        const i = missing[k]!;
+        verdicts.push(a ? (a.isCorrect ? "correct" : "wrong") : "none");
+        // "Yanıt yok" ancak kapanıştan SETTLE_MS sonra kesindir (yoldaki yazım bitmiş olmalı).
+        const final = a !== null || now >= room.startAt! + (i + 1) * room.questionMs + SETTLE_MS;
+        if (final && cacheable === i) cacheable = i + 1;
+      });
+      if (verdictCache.size > 20_000) verdictCache.clear();
+      if (cacheable > known.length) verdictCache.set(key, verdicts.slice(0, cacheable));
+    }
+    return {
+      lastIndex: closed - 1,
+      last: verdicts[closed - 1]!,
+      correctCount: verdicts.filter((v) => v === "correct").length,
+      closedCount: closed,
+    };
+  }
 
   // ---------- host API (her uç sunucuda çerez + Origin doğrular) ----------
 

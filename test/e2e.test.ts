@@ -201,7 +201,12 @@ test("tam oyun: sahte saatle 20 soru, puanlama, bitiş, yayın, CSV", async () =
 
   // /me yayın öncesi doğruluk/puan içermez.
   const me = await c.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": ada } });
-  assert.deepEqual(me.json(), { nickname: "Ada", questionIndex: null, choices: null });
+  assert.deepEqual(me.json(), {
+    nickname: "Ada", questionIndex: null, choices: null,
+    feedback: { lastIndex: 19, last: "correct", correctCount: 20, closedCount: 20 },
+  });
+  const meCem = await c.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": cem } });
+  assert.deepEqual(meCem.json().feedback, { lastIndex: 19, last: "wrong", correctCount: 0, closedCount: 20 });
 
   // Bitişten hemen sonra (yazımlar yerleşmeden) yayın yok.
   assert.equal((await hostPost(c, `/api/host/rooms/${code}/publish`)).statusCode, 409);
@@ -288,7 +293,7 @@ test("eşzamanlı iki aynı POST tek kayıt bırakır; ikinci istek ilk makbuzu 
 
   // Yeniden bağlanan istemci kayıtlı seçimini /me ile geri alır.
   const me = await c.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": tok } });
-  assert.deepEqual(me.json(), { nickname: "Cift Tik", questionIndex: 0, choices: ["A"] });
+  assert.deepEqual(me.json(), { nickname: "Cift Tik", questionIndex: 0, choices: ["A"], feedback: null });
   await c.app.close();
 });
 
@@ -546,10 +551,15 @@ test("sızıntı: public/ ve public yanıtlar cevap anahtarı içermez; /host hi
     const st = await c.app.inject(`/api/rooms/${code}/state`);
     const ans = await answer(c, code, tok, i, QUESTIONS[i]!.correct);
     const me = await c.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": tok } });
-    for (const r of [st, ans, me]) {
+    for (const r of [st, ans]) {
       assertNoKey(r.json());
       bodies.push(r.body);
     }
+    // /me: açık sorunun doğruluğu yok; geri bildirim yalnız kapanmış i soruyu kapsar. Puan/süre/sıra hiç yok.
+    const fb = me.json().feedback;
+    if (i === 0) assert.equal(fb, null);
+    else assert.deepEqual(fb, { lastIndex: i - 1, last: "correct", correctCount: i, closedCount: i });
+    assert.ok(!/points|durationMs|rank|isCorrect/i.test(me.body));
     // Yalnız açık olan soru gönderilir; sıradaki soru hiçbir yanıtta yok.
     const next = QUESTIONS[i + 1];
     if (next) assert.ok(!st.body.includes(next.id), `Q${i + 2} önceden sızdı`);
@@ -557,7 +567,7 @@ test("sızıntı: public/ ve public yanıtlar cevap anahtarı içermez; /host hi
     const state = st.json();
     assert.equal(state.question.story, QUESTIONS[i]!.story);
     QUESTIONS.forEach((q, k) => { if (k !== i) assert.ok(!JSON.stringify(state).includes(JSON.stringify(q.story).slice(1, -1)), `S${k + 1} story sızdı`); });
-    assert.deepEqual(Object.keys(me.json()).sort(), ["choices", "nickname", "questionIndex"]);
+    assert.deepEqual(Object.keys(me.json()).sort(), ["choices", "feedback", "nickname", "questionIndex"]);
   }
   c.clock.t = startAt + 200_000 + SETTLE_MS;
   await hostPost(c, `/api/host/rooms/${code}/publish`);
@@ -732,7 +742,10 @@ test("journal: süreç ölüp yeniden açılınca oda, süre, oturum ve seçimle
   assert.equal(st.closesAt, startAt + 40_000);
   // Eski oturum tokenları geçerli; kayıtlı seçim geri gelir; ikinci gönderim ilk makbuzu alır.
   const me = await c2.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": ada } });
-  assert.deepEqual(me.json(), { nickname: "Ada", questionIndex: 3, choices: ["A", "B"] });
+  assert.deepEqual(me.json(), {
+    nickname: "Ada", questionIndex: 3, choices: ["A", "B"],
+    feedback: { lastIndex: 2, last: "none", correctCount: 1, closedCount: 3 },
+  });
   assert.deepEqual((await answer(c2, code, ada, 3, ["C", "D"])).json(), { status: "duplicate", choices: ["A", "B"] });
   assert.equal((await answer(c2, code, bora, 3, ["A", "B"])).json().status, "recorded");
   // Takma ad tekilliği de geri yüklenir; eski host çerezi (stateless) geçerli kalır.
@@ -760,4 +773,70 @@ test("journal: süreç ölüp yeniden açılınca oda, süre, oturum ve seçimle
   assert.deepEqual((await s4.getRoom(code))!.top10, pub.json().top10);
   s4.close();
   rmSync(dir, { recursive: true });
+});
+
+test("kişisel geri bildirim: yalnız kapanmış sorular; açık sorunun doğruluğu sızmaz", async () => {
+  const c = await setup();
+  const code = await createRoom(c);
+  const dogru = await joinRoom(c, code, "Dogru");
+  const yanlis = await joinRoom(c, code, "Yanlis");
+  const sessiz = await joinRoom(c, code, "Sessiz");
+  const me = async (tok: string) =>
+    (await c.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": tok } })).json();
+  assert.equal((await me(dogru)).feedback, null, "lobide geri bildirim yok");
+  const startAt = await start(c, code);
+  assert.equal((await me(dogru)).feedback, null, "geri sayımda yok");
+
+  c.clock.t = startAt + 1_000;
+  await answer(c, code, dogru, 0, QUESTIONS[0]!.correct);
+  await answer(c, code, yanlis, 0, ["A"]); // S01 anahtarı B
+  // Soru açıkken doğru ve yanlış yanıtlayanın /me yanıtı (seçim dışında) ayırt edilemez.
+  c.clock.t = startAt + 9_999;
+  for (const tok of [dogru, yanlis, sessiz]) assert.equal((await me(tok)).feedback, null, "açık soru sızmaz");
+
+  // Kapanış anında (tam 10.000 ms) sonuç görünür.
+  c.clock.t = startAt + 10_000;
+  assert.deepEqual((await me(dogru)).feedback, { lastIndex: 0, last: "correct", correctCount: 1, closedCount: 1 });
+  assert.deepEqual((await me(yanlis)).feedback, { lastIndex: 0, last: "wrong", correctCount: 0, closedCount: 1 });
+  assert.deepEqual((await me(sessiz)).feedback, { lastIndex: 0, last: "none", correctCount: 0, closedCount: 1 });
+
+  // S02 açıkken verilen yanıt, S02 kapanana dek sayıya yansımaz.
+  await answer(c, code, yanlis, 1, QUESTIONS[1]!.correct);
+  await answer(c, code, sessiz, 1, QUESTIONS[1]!.correct);
+  c.clock.t = startAt + 19_999;
+  assert.deepEqual((await me(yanlis)).feedback, { lastIndex: 0, last: "wrong", correctCount: 0, closedCount: 1 });
+  c.clock.t = startAt + 20_000;
+  assert.deepEqual((await me(yanlis)).feedback, { lastIndex: 1, last: "correct", correctCount: 1, closedCount: 2 });
+  assert.deepEqual((await me(dogru)).feedback, { lastIndex: 1, last: "none", correctCount: 1, closedCount: 2 });
+  // Kapanıştan hemen sonra "yanıt yok" görmüş oyuncu (önbelleğe alınmamış olmalı) sonradan doğru sonucu alır.
+  assert.deepEqual((await me(sessiz)).feedback, { lastIndex: 1, last: "correct", correctCount: 1, closedCount: 2 });
+
+  // Çoklu soruda eksik seçim yanlış sayılır (S04, anahtar A+B).
+  c.clock.t = startAt + 31_000;
+  await answer(c, code, dogru, 3, ["B", "A"]);
+  await answer(c, code, yanlis, 3, ["A"]);
+  c.clock.t = startAt + 40_000;
+  assert.deepEqual((await me(dogru)).feedback, { lastIndex: 3, last: "correct", correctCount: 2, closedCount: 4 });
+  assert.deepEqual((await me(yanlis)).feedback, { lastIndex: 3, last: "wrong", correctCount: 1, closedCount: 4 });
+
+  // Bitişte toplam; puan, süre ve sıra hiçbir zaman yok. Public state'e hiçbir şey eklenmedi.
+  c.clock.t = startAt + 200_000;
+  const fin = await c.app.inject({ url: `/api/rooms/${code}/me`, headers: { "x-player-token": dogru } });
+  assert.deepEqual(fin.json().feedback, { lastIndex: 19, last: "none", correctCount: 2, closedCount: 20 });
+  assert.ok(!/points|durationMs|rank|isCorrect|top10/i.test(fin.body));
+  const st = await publicState(c, code);
+  assert.ok(!("feedback" in st) && !("top10" in st));
+  // Başkasının sonucu görülemez: oturumsuz istek 401.
+  assert.equal((await c.app.inject(`/api/rooms/${code}/me`)).statusCode, 401);
+
+  // Erken bitirilen provada yalnız gerçekten kapanmış sorular sayılır.
+  const code2 = await createRoom(c);
+  const t2 = await joinRoom(c, code2, "Erken");
+  const s2 = await start(c, code2);
+  c.clock.t = s2 + 12_000;
+  await hostPost(c, `/api/host/rooms/${code2}/end-rehearsal`);
+  c.clock.advance(1_000);
+  const early = (await c.app.inject({ url: `/api/rooms/${code2}/me`, headers: { "x-player-token": t2 } })).json();
+  assert.deepEqual(early.feedback, { lastIndex: 0, last: "none", correctCount: 0, closedCount: 1 });
+  await c.app.close();
 });

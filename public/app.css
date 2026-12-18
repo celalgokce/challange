@@ -67,6 +67,11 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid 
 }
 .badge-multi { background: var(--warn); border-color: var(--warn); color: #1b1400; }
 .badge-multi::before { content: "☑ "; }
+.fb { margin: 0 0 .7rem; padding: .5rem .75rem; border-radius: 10px; font-weight: 700; font-size: .95rem; text-align: left;
+  background: var(--card); border: 2px solid var(--line); border-left-width: 6px; }
+.fb-correct { border-color: var(--mint); }
+.fb-wrong { border-color: var(--warn); }
+#vFinished .fb { margin-top: 1.2rem; text-align: center; }
 .story { text-align: left; margin: .8rem 0 0; }
 .story-tag { display: block; color: var(--mint); font-size: .7rem; font-weight: 700; letter-spacing: .14em; }
 .story-text { margin: .15rem 0 0; font-size: .92rem; font-style: normal; color: var(--text); }

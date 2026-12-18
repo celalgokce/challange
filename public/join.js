@@ -21,6 +21,8 @@ let sending = false;
 let note = "";
 let pollTimer = null;
 let syncing = false;
+let feedback = null; // kapanmış sorular için kişisel sonuç (sunucudan)
+let phaseKey = null;
 let sessionEpoch = 0; // her başarılı katılımda artar; eski /me yanıtları yeni oturumu ezemez
 
 const mem = {
@@ -97,6 +99,7 @@ async function restore() {
   if (r.status === 200) {
     joined = true;
     nickname = r.data.nickname;
+    feedback = r.data.feedback ?? null;
     restored = r.data.choices ? { questionIndex: r.data.questionIndex, choices: r.data.choices } : null;
     needRestore = false;
   } else if (r.status === 401) {
@@ -121,6 +124,12 @@ async function sync() {
     } else {
       clock.sample(r.data.serverNow, r.t0, r.t1);
       state = r.data;
+      // Soru değişince bir kez /me: kapanan sorunun sonucu gelir.
+      const key = `${state.phase}:${state.questionIndex}`;
+      if (key !== phaseKey) {
+        if (phaseKey !== null && joined) needRestore = true;
+        phaseKey = key;
+      }
       if (needRestore) await restore();
     }
     setOnline(true);
@@ -169,6 +178,17 @@ window.addEventListener("online", () => sync());
 
 // ---------- ekran ----------
 
+const VERDICT_TR = new Map([["correct", "Doğru ✓"], ["wrong", "Yanlış ✗"], ["none", "Yanıt yok –"]]);
+
+function renderFeedback(el, finished) {
+  const fb = feedback;
+  el.hidden = !fb;
+  if (!fb) return;
+  el.className = `fb fb-${fb.last}`;
+  const head = finished && fb.closedCount === state.total ? "Son soru" : `Soru ${fb.lastIndex + 1}`;
+  el.textContent = `${head}: ${VERDICT_TR.get(fb.last)} · Şu ana kadar ${fb.correctCount} / ${fb.closedCount} doğru`;
+}
+
 function render() {
   const phase = state?.phase;
   $("barNick").textContent = joined && nickname ? nickname : "";
@@ -191,6 +211,7 @@ function render() {
     $("finTitle").textContent = pub ? "İlk 10" : "Yarışma tamamlandı.";
     $("finMsg").hidden = pub;
     $("finTop").hidden = !pub;
+    renderFeedback($("fbFin"), true);
     if (pub) renderTop10($("finTop"), state.top10);
     return showOnly(views, "finished");
   }
@@ -200,6 +221,9 @@ function render() {
     selected = new Set(recorded);
   }
   restored = null;
+  // Şerit yalnız bir önceki sorunun sonucunu gösterir; eski veri kalmışsa gizle.
+  if (feedback && feedback.closedCount !== shownQ) $("fbQ").hidden = true;
+  else renderFeedback($("fbQ"), false);
   showOnly(views, "question");
   tick();
 }
