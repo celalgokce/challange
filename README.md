@@ -125,7 +125,7 @@ curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/rel
 sudo dpkg -i /tmp/cloudflared.deb
 
 # 2) Kod ve testler
-git clone https://github.com/celalgokce/<REPO>.git yayini-durdur && cd yayini-durdur
+git clone https://github.com/celalgokce/challange.git yayini-durdur && cd yayini-durdur
 npm ci && npm test
 
 # 3) Çalıştır (SSH kopsa da yaşasın diye tmux içinde)
