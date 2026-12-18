@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Operatör</title>
+<link rel="icon" href="/brand/artifact-mark.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="op">
+<header class="bar">
+  <img src="/brand/artifact-mark.png" alt="Artifact" width="28" height="26">
+  <span class="bar-title">Yayını Durdur! — Operatör</span>
+  <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" hidden>Çıkış</button>
+</header>
+<div class="banner" id="offline" role="status" hidden>Bağlantı kesildi, tekrar deneniyor. Yarışma sunucuda devam ediyor.</div>
+
+<main class="op-main">
+  <section id="vLogin" hidden>
+    <h1>Operatör girişi</h1>
+    <form id="loginForm">
+      <label for="key">Giriş anahtarı</label>
+      <input id="key" type="password" autocomplete="off" required>
+      <p class="error" id="loginError" role="alert" hidden></p>
+      <button type="submit" class="btn">Giriş</button>
+    </form>
+  </section>
+
+  <section id="vDash" hidden>
+    <div class="op-row">
+      <button type="button" class="btn" id="newLive">Canlı oda oluştur</button>
+      <button type="button" class="btn btn-ghost" id="newRehearsal">Prova odası oluştur (10 sn soru)</button>
+    </div>
+    <p class="error" id="dashError" role="alert" hidden></p>
+    <div class="op-addr" id="addrBox" hidden>
+      <span class="muted">Katılımcıların kullanacağı adres (QR bunu kodlar)</span>
+      <p class="op-addr-url" id="addrUrl"></p>
+      <p class="op-addr-warn" id="addrWarn" hidden>Bu adres telefonlardan açılmaz</p>
+    </div>
+
+    <div class="card" id="roomCard" hidden>
+      <div class="op-head">
+        <div>
+          <p class="muted" id="roomKind"></p>
+          <p class="op-code" id="roomCode"></p>
+          <p><a id="joinLink" target="_blank" rel="noopener"></a></p>
+          <p class="op-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="openScreen">Sahne ekranını aç</button>
+          </p>
+        </div>
+        <img class="op-qr" id="qr" alt="Katılım QR önizleme">
+      </div>
+
+      <div class="op-stats">
+        <div><span class="op-stat-n" id="statPhase">—</span><span class="muted">Durum</span></div>
+        <div><span class="op-stat-n" id="statPlayers">0</span><span class="muted">Katılımcı</span></div>
+        <div id="statQBox" hidden><span class="op-stat-n" id="statQ">—</span><span class="muted">Soru</span></div>
+        <div id="statTimeBox" hidden><span class="op-stat-n" id="statTime">—</span><span class="muted">Kalan süre</span></div>
+        <div id="statAnsBox" hidden><span class="op-stat-n" id="statAns">0</span><span class="muted">Bu soruya yanıt</span></div>
+      </div>
+
+      <div class="op-row">
+        <button type="button" class="btn" id="startBtn" hidden>Yarışmayı başlat</button>
+        <button type="button" class="btn btn-danger btn-sm" id="endRehearsalBtn" hidden>Provayı bitir (sonuç üretmez)</button>
+      </div>
+
+      <div id="finBox" hidden>
+        <p class="muted" id="finNote"></p>
+        <div class="op-row">
+          <button type="button" class="btn" id="publishBtn" hidden>İlk 10'u yayına ver</button>
+          <a class="btn btn-ghost" id="csvLink" hidden>CSV indir</a>
+        </div>
+        <table class="op-table" id="resultTable" hidden>
+          <thead><tr><th>Sıra</th><th>Takma ad</th><th>Puan</th><th>Tam doğru</th></tr></thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <h2>Son odalar</h2>
+    <ul class="op-rooms" id="roomList"></ul>
+
+    <div class="op-sys" id="sysBox" hidden>
+      <span>Sistem</span>
+      <span>Çalışma süresi <b id="sysUptime">—</b></span>
+      <span id="sysJournalBox">Journal satırı <b id="sysJournal">—</b></span>
+      <span id="sysErrBox">Son 60 sn hata <b id="sysErr">0</b></span>
+    </div>
+  </section>
+</main>
+
+<dialog id="startDlg">
+  <form method="dialog" id="startForm">
+    <h2>Yarışmayı başlat</h2>
+    <p>Başlatınca 10 saniyelik geri sayım başlar, yeni katılım kapanır ve işlem <strong>geri alınamaz</strong>.</p>
+    <p><span id="startDlgPlayers">0</span> katılımcı bekliyor.</p>
+    <label class="check"><input type="checkbox" id="startCheck"> Sahne ekranı projektörde açık, QR test edildi.</label>
+    <label for="startCode">Onay için oda kodunu yaz</label>
+    <input id="startCode" class="code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6">
+    <p class="error" id="startError" role="alert" hidden></p>
+    <div class="op-row">
+      <button type="button" class="btn btn-ghost" id="startCancel">Vazgeç</button>
+      <button type="submit" class="btn" id="startConfirm" disabled>Başlat</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pubDlg">
+  <form method="dialog" id="pubForm">
+    <h2>İlk 10'u yayına ver</h2>
+    <p>İlk 10 sahne ekranında ve katılımcı telefonlarında görünecek. Bu işlem geri alınamaz.</p>
+    <label class="check"><input type="checkbox" id="pubCheck"> Sonuç tablosunu kontrol ettim.</label>
+    <p class="error" id="pubError" role="alert" hidden></p>
+    <div class="op-row">
+      <button type="button" class="btn btn-ghost" id="pubCancel">Vazgeç</button>
+      <button type="submit" class="btn" id="pubConfirm" disabled>Yayına ver</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/host.js"></script>
+</body>
+</html>

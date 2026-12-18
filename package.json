@@ -1,0 +1,26 @@
+{
+  "name": "yayini-durdur",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "STORE=memory HOST_KEY=dev-host-key-not-secret SESSION_SECRET=dev-session-secret-not-secret-0123456789 PUBLIC_BASE_URL=http://localhost:8080 tsx src/server.ts",
+    "event": "npm run build && NODE_ENV=production STORE=memory PORT=8080 node --env-file-if-exists=.env.event dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run typecheck && node --import tsx --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "^7.11.0",
+    "fastify": "^5.2.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

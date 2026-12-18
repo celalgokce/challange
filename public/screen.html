@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Yayını Durdur! — Sahne</title>
+<link rel="icon" href="/brand/artifact-mark.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="stage">
+<button type="button" class="fs-btn" id="fsBtn">Tam ekran</button>
+<div class="stage-warn" id="warn" role="status" hidden>Bağlantı kesildi, tekrar deneniyor.</div>
+
+<section class="s-view s-lobby" id="vLobby" hidden>
+  <img class="s-strip" src="/brand/partner-strip-dark.png" alt="Artifact × IEEE × Ankara Üniversitesi">
+  <h1 class="s-title">Yayını Durdur!</h1>
+  <p class="s-sub">Artifact Cloud &amp; Career Day</p>
+  <p class="intro s-intro">Release tamamlandı ama kullanıcı uygulamaya erişemiyor. Bugün nöbetçi DevOps ekibi sizsiniz. Her yeni kanıttan sonra bir karar vereceksiniz.</p>
+  <div class="s-join">
+    <div class="s-qr"><img id="qr" alt="Katılım QR kodu"></div>
+    <div class="s-join-info">
+      <p class="s-label">Oda kodu</p>
+      <p class="s-code" id="roomCode"></p>
+      <p class="s-url" id="joinUrl"></p>
+      <p class="s-count"><span id="count">0</span> katılımcı</p>
+    </div>
+  </div>
+</section>
+
+<section class="s-view s-center" id="vCountdown" hidden>
+  <p class="s-sub">Yarışma başlıyor</p>
+  <p class="s-huge" id="countNum"></p>
+</section>
+
+<section class="s-view s-question" id="vQuestion" hidden>
+  <div class="s-qtop">
+    <span class="s-progress" id="qProgress"></span>
+    <span class="badge s-badge" id="qBadge"></span>
+    <span class="s-timer" id="qTimer"></span>
+  </div>
+  <div class="story s-story"><span class="story-tag">OLAY GÜNLÜĞÜ</span><p class="story-text" id="qStory"></p></div>
+  <div class="evidence s-evidence" id="qEvidence" hidden></div>
+  <p class="s-qtext" id="qText"></p>
+  <div class="s-opts" id="qOpts"></div>
+</section>
+
+<section class="s-view s-center" id="vFinished" hidden>
+  <img class="s-strip" src="/brand/partner-strip-dark.png" alt="Artifact × IEEE × Ankara Üniversitesi">
+  <h1 class="s-done">Yarışma tamamlandı.</h1>
+  <p class="s-sub">Sonuçlar kapanışta açıklanacak.</p>
+</section>
+
+<section class="s-view s-top" id="vTop" hidden>
+  <h1 class="s-top-title">İlk 10</h1>
+  <ol class="top10 s-top10" id="topList"></ol>
+</section>
+
+<section class="s-view s-center" id="vError" hidden>
+  <h1 class="s-done" id="errText">Oda bulunamadı.</h1>
+</section>
+<script type="module" src="/screen.js"></script>
+</body>
+</html>

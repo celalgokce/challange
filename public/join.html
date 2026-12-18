@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#15123D">
+<title>Yayını Durdur!</title>
+<link rel="icon" href="/brand/artifact-mark.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="phone">
+<header class="bar">
+  <img src="/brand/artifact-mark.png" alt="Artifact" width="28" height="26">
+  <span class="bar-title">Yayını Durdur!</span>
+  <span class="bar-nick" id="barNick"></span>
+</header>
+<div class="banner" id="offline" role="status" hidden>Bağlantı kesildi, tekrar deneniyor.</div>
+
+<main>
+  <section id="vJoin">
+    <h1>Yarışmaya katıl</h1>
+    <p class="muted">Artifact Cloud &amp; Career Day</p>
+    <form id="joinForm" novalidate>
+      <label for="code">Oda kodu</label>
+      <input id="code" class="code-input" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" required>
+      <label for="nick">Takma ad</label>
+      <input id="nick" autocomplete="off" spellcheck="false" maxlength="24" required>
+      <p class="hint">2–24 karakter: harf, rakam, boşluk, _ ve -</p>
+      <p class="error" id="joinError" role="alert" hidden></p>
+      <button type="submit" class="btn" id="joinBtn">Katıl</button>
+    </form>
+  </section>
+
+  <section id="vLobby" hidden>
+    <h1>Hazırsın!</h1>
+    <p class="lead" id="lobbyNick"></p>
+    <p class="intro">Release tamamlandı ama kullanıcı uygulamaya erişemiyor. Bugün nöbetçi DevOps ekibi sizsiniz. Her yeni kanıttan sonra bir karar vereceksiniz.</p>
+    <p class="muted">Yarışma birazdan başlayacak. Bu sayfayı kapatma.</p>
+    <div class="pulse" aria-hidden="true"></div>
+  </section>
+
+  <section id="vCountdown" hidden>
+    <p class="muted">Başlıyor</p>
+    <p class="big-num" id="countNum" aria-live="polite"></p>
+  </section>
+
+  <section id="vQuestion" hidden>
+    <div class="q-top">
+      <span class="q-progress" id="qProgress"></span>
+      <span class="badge" id="qBadge"></span>
+      <span class="q-timer" id="qTimer" aria-label="Kalan süre"></span>
+    </div>
+    <div class="story"><span class="story-tag">OLAY GÜNLÜĞÜ</span><p class="story-text" id="qStory"></p></div>
+    <div class="evidence" id="qEvidence" hidden></div>
+    <p class="q-text" id="qText"></p>
+    <div class="opts" id="qOpts"></div>
+    <button type="button" class="btn" id="sendBtn" disabled>Yanıtı gönder</button>
+    <p class="status" id="qStatus" role="status"></p>
+  </section>
+
+  <section id="vFinished" hidden>
+    <h1 id="finTitle">Yarışma tamamlandı.</h1>
+    <p class="lead" id="finMsg">Sonuçlar kapanışta açıklanacak.</p>
+    <ol class="top10" id="finTop" hidden></ol>
+  </section>
+</main>
+<script type="module" src="/join.js"></script>
+</body>
+</html>
